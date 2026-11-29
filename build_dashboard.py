@@ -1310,15 +1310,20 @@ def panel_leaderboard(data):
         "background:#C0C0C0;color:#4a4a4a",
         "background:#CD7F32;color:#5a2d00",
     ]
-    rows_html = ""
+    # Two gaps (29 Nov 2026, Tim): Interval, to the manager one place ahead,
+    # and To P1, to the leader; both negative, as points behind.
+    rows_html = ('<div class="row st-h"><div></div><div></div><div class="gap-col">Interval</div>'
+                 '<div class="gap-col">To P1</div><div class="gap-col">Pts</div></div>')
     for i, m in enumerate(M):
         pct   = round(m["total"] / leader * 100, 1) if leader else 0
         medal = medal_styles[i] if i < 3 else "background:#2a2a2a;color:#888"
         gap   = "Leader" if i == 0 else str(M[i]["total"] - M[0]["total"])
+        intv  = "—" if i == 0 else str(M[i]["total"] - M[i-1]["total"])
         rows_html += f"""<div class="row">
   <div class="pos-badge" style="{medal}">{i+1}</div>
   <div><div class="manager-name">{m['name']}</div><div class="team-name">{m['team']}</div>
   <div class="bar-bg"><div class="bar-fill" style="width:{pct}%;background:{m['color']}"></div></div></div>
+  <div class="gap-col">{intv}</div>
   <div class="gap-col">{gap}</div>
   <div class="pts-col">{m['total']}</div>
 </div>"""
@@ -3206,8 +3211,10 @@ SHARED_CSS = """
     .mc-val { font-size: 16px; }
   }
   /* leaderboard */
-  .row { display: grid; grid-template-columns: 26px 1fr 52px 52px; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 0.5px solid #2a2a2a; }
+  .row { display: grid; grid-template-columns: 26px 1fr 50px 50px 52px; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 0.5px solid #2a2a2a; }
   .row:last-child { border-bottom: none; }
+  .row.st-h { padding: 0 0 6px; }
+  .row.st-h .gap-col { font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: #666; }
   .pos-badge { width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 500; flex-shrink: 0; }
   .manager-name { font-size: 14px; font-weight: 500; line-height: 1.3; }
   .team-name { font-size: 11px; color: #888; }
