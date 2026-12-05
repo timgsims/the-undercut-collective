@@ -50,6 +50,15 @@ P = {
     "lr_weight": 0.0,      # weight of FP2 long runs vs one-lap pace: off, as 0.2-0.7 all
                            # made the 2026 backtest worse (12.74 -> 12.78-13.47)
     "dnf_prior": 20,       # starts of league-average reliability a team starts from
+    # A driver's own retirements (6 Dec 2026, Tim: Stroll retired from 15 of 22 races in 2026,
+    # his team-mate 8, but the team rate gave him the same ~42%). His last dnf_drv_n race
+    # starts, across seasons, shrunk towards his team's rate by dnf_drv_prior starts.
+    # Tested on 2024-26 races (Brier score of who retires, R4 on): 40 is best (0.1081 -> 0.1074),
+    # and the points backtest is level or slightly better. Smaller values, this season only, or a
+    # driver-vs-team ratio all predicted worse: most retirements are luck, so a driver's own
+    # record only moves him a little (Stroll ~42% -> ~47% for Abu Dhabi 2026). 0 = off.
+    "dnf_drv_prior": 40,
+    "dnf_drv_n": 30,
     "ot_prior": 4,         # races of field-average overtakes a driver starts from
     # Extra overtakes per place gained (0.25 until 20 Nov 2026). Drivers starting 4+ places behind
     # their qualifying spot (R5-20, 19 cases) made ~0.6 more per place gained and the sim scored
@@ -339,6 +348,18 @@ def dnf_rates(conn, season, rnd):
     return {t: (a + k * avg) / (s + k) for t, (a, s) in by.items()}, avg
 
 
+def driver_dnf(conn, season, rnd, codes):
+    """{code: (retirements, starts)} over each driver's last dnf_drv_n race starts."""
+    n = int(P["dnf_drv_n"])
+    out = {}
+    for code in codes:
+        rows = conn.execute("SELECT classified FROM hist_results WHERE kind='race' AND code=? "
+                            "AND (season<? OR (season=? AND round<?)) ORDER BY season DESC, round DESC LIMIT ?",
+                            (code, season, season, rnd, n)).fetchall()
+        out[code] = (sum(1 - c for (c,) in rows), len(rows))
+    return out
+
+
 def event_history(conn, season, rnd):
     """From F1 Fantasy's per-round breakdown: overtakes per driver per race and
     sprint, and pit stop points per constructor."""
@@ -480,6 +501,11 @@ def simulate(conn, season, rnd, after="pre", sims=SIMS, seed=1, live=False):
 
     shuffle, avg_abs = track_shuffle(conn, circuit)
     dnf, dnf_avg = dnf_rates(conn, season, rnd)
+    if P["dnf_drv_prior"] > 0:   # each driver's own record, shrunk towards his team's rate
+        own = driver_dnf(conn, season, rnd, [k[0] for k in keys])
+        for k in keys:
+            a, n = own[k[0]]
+            dnf[k] = (a + P["dnf_drv_prior"] * dnf.get(k[1], dnf_avg)) / (n + P["dnf_drv_prior"])
     dnf = {t: r * P["dnf_mult"] for t, r in dnf.items()}
     dnf_avg *= P["dnf_mult"]
     flw = fl_weights(conn)
@@ -570,7 +596,7 @@ def grid_from_quali(qpos, ov, keys):
 
 def race(keys, pace, grid, slot, sd, dnf, dnf_avg, ot_mean, flw, rng, team_of, sprint=False):
     perf = {k: pace[k] + rng.gauss(0, sd) + slot * (grid[k] - 1) for k in keys}
-    out_ = {k for k in keys if rng.random() < dnf.get(team_of[k], dnf_avg) * (0.4 if sprint else 1)}
+    out_ = {k for k in keys if rng.random() < dnf.get(k, dnf.get(team_of[k], dnf_avg)) * (0.4 if sprint else 1)}
     fin = sorted((k for k in keys if k not in out_), key=perf.get)
     res = {}
     for i, k in enumerate(fin):

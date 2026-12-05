@@ -247,3 +247,10 @@ simulation is realistically a 2027 thing, with 2026 as its training and test dat
   12.45 -> 12.43, quali 12.27 -> 12.11; 10-90% range 76 -> 78%). Script: the check is easy to redo with a
   copy of `sim_backtest.actuals` and `sim.simulate(..., "quali")` over rounds with grid drops.
 
+**2026-12-06: drivers' own retirement rate.** Tim noticed Stroll retired from 15 of 22 races while the sim gave
+him his team's ~42%. `sim.py` now blends each driver's last 30 race starts (across seasons) with his team's
+rate, shrunk by 40 starts (`dnf_drv_prior`, `dnf_drv_n`, `driver_dnf()`). On 2024-26 it predicts who retires
+slightly better (Brier 0.1081 -> 0.1074, log loss 0.3732 -> 0.3701); the points backtest R3-22 is level or
+slightly better (pre 10.77 -> 10.74, FP3 10.65 -> 10.57 mean miss). Using only this season, smaller priors
+or a driver-vs-team ratio all did worse: retirements are mostly luck. Retest after a few 2027 rounds, when
+drivers have changed teams.
