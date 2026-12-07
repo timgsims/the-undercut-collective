@@ -1345,7 +1345,36 @@ def panel_leaderboard(data):
         f'<span><span style="width:10px;height:10px;border-radius:2px;background:{m["color"]};display:inline-block"></span>{m["name"]}</span>'
         for m in M)
 
-    html = f"""<div class="subtitle">F1 Fantasy League — Season Leaderboard · {ND} of {NT} races complete</div>
+    # Season podium (7 Dec 2026, Tim): once every race is in and the last one's
+    # scores are final (not provisional), the top three stand on a podium at the
+    # top. No-spoiler mode builds from a database without the last race, so it
+    # never shows there until that race is revealed.
+    last_race = RD[-1] if RD else None
+    season_over = (bool(M) and NT and ND >= NT and last_race is not None
+                   and last_race.get("is_final", False)
+                   and not any(last_race["name"] in m.get("provisional", ()) for m in M))
+    podium_html = ""
+    if season_over and len(M) >= 3:
+        steps = {1: ("pod-1", "#FFD700", "#7a5800", 92), 2: ("pod-2", "#C0C0C0", "#4a4a4a", 66),
+                 3: ("pod-3", "#CD7F32", "#5a2d00", 46)}
+        cols = ""
+        for place in (2, 1, 3):
+            m = M[place - 1]
+            cls, bg, fg, h = steps[place]
+            crown = '<div class="pod-crown">🏆</div>' if place == 1 else ""
+            cols += (f'<div class="pod-col {cls}">{crown}'
+                     f'<div class="pod-name" style="color:{m["color"]}">{m["name"]}</div>'
+                     f'<div class="pod-team">{m["team"]}</div>'
+                     f'<div class="pod-pts">{m["total"]}<small> pts</small></div>'
+                     f'<div class="pod-step" style="height:{h}px;background:{bg};color:{fg}">{place}</div></div>')
+        podium_html = (f'<div class="pod-card"><div class="pod-title">{SEASON} Champion · '
+                       f'<span style="color:{M[0]["color"]}">{M[0]["name"]}</span></div>'
+                       f'<div class="pod-sub">Final standings after {NT} races</div>'
+                       f'<div class="pod">{cols}</div></div>')
+    sub = (f"F1 Fantasy League — {SEASON} Final Standings · all {NT} races complete" if season_over
+           else f"F1 Fantasy League — Season Leaderboard · {ND} of {NT} races complete")
+    html = f"""<div class="subtitle">{sub}</div>
+{podium_html}
 <div class="metric-grid">
   <div class="mc"><div class="mc-val">{ND}</div><div class="mc-lbl">Races complete</div></div>
   <div class="mc"><div class="mc-val">{NT - ND}</div><div class="mc-lbl">Races remaining</div></div>
@@ -3213,6 +3242,18 @@ SHARED_CSS = """
   /* leaderboard */
   .row { display: grid; grid-template-columns: 26px 1fr 50px 50px 52px; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 0.5px solid #2a2a2a; }
   .row:last-child { border-bottom: none; }
+  .pod-card { background: #1a1a1a; border: 0.5px solid #2a2a2a; border-radius: 12px; padding: 16px 14px 0; margin-bottom: 1rem; overflow: hidden; }
+  .pod-title { text-align: center; font-size: 17px; font-weight: 600; }
+  .pod-sub { text-align: center; font-size: 11px; color: #888; margin: 2px 0 12px; }
+  .pod { display: grid; grid-template-columns: 1fr 1.15fr 1fr; gap: 8px; align-items: end; }
+  .pod-col { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
+  .pod-crown { font-size: 26px; line-height: 1; margin-bottom: 4px; }
+  .pod-name { font-size: 15px; font-weight: 600; line-height: 1.2; }
+  .pod-1 .pod-name { font-size: 17px; }
+  .pod-team { font-size: 10px; color: #888; line-height: 1.25; margin-top: 2px; overflow-wrap: anywhere; }
+  .pod-pts { font-size: 14px; font-weight: 600; margin: 5px 0 6px; }
+  .pod-pts small { font-size: 10px; color: #888; font-weight: 400; }
+  .pod-step { width: 100%; border-radius: 8px 8px 0 0; display: flex; align-items: flex-start; justify-content: center; padding-top: 6px; font-size: 22px; font-weight: 700; }
   .row.st-h { padding: 0 0 6px; }
   .row.st-h .gap-col { font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: #666; }
   .pos-badge { width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 500; flex-shrink: 0; }
